@@ -1,0 +1,14 @@
+{
+  "domain": "solana_validator",
+  "name": "Solana Validator",
+  "codeowners": [
+    "@solanaqubits"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/solanaqubits/ha-solana-validator",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/solanaqubits/ha-solana-validator/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

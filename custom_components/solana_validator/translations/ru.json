@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Валидатор Solana",
+        "description": "Введите публичный vote-аккаунт. Приватные ключи не вводите.",
+        "data": {
+          "vote_account": "Vote-аккаунт",
+          "rpc_url": "Адрес RPC"
+        },
+        "data_description": {
+          "vote_account": "Публичный ключ vote-аккаунта (как на svt.one или validators.app).",
+          "rpc_url": "По умолчанию публичный RPC mainnet. Свой RPC снимает ограничения частоты."
+        }
+      }
+    },
+    "error": {
+      "invalid_pubkey": "Это не публичный ключ Solana.",
+      "invalid_url": "Адрес должен начинаться с http:// или https://.",
+      "not_found": "Vote-аккаунт не найден в сети.",
+      "cannot_connect": "Нет связи с RPC."
+    },
+    "abort": {
+      "already_configured": "Этот vote-аккаунт уже добавлен."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Статус",
+        "state": {
+          "active": "Голосует",
+          "delinquent": "Отстаёт",
+          "not_found": "Не найден"
+        }
+      },
+      "stake": {
+        "name": "Активный стейк"
+      },
+      "commission": {
+        "name": "Комиссия"
+      },
+      "slots_behind": {
+        "name": "Отставание голоса"
+      },
+      "epoch_credits": {
+        "name": "Кредиты за эпоху"
+      },
+      "identity_balance": {
+        "name": "Баланс identity"
+      },
+      "skip_rate": {
+        "name": "Пропуск блоков"
+      },
+      "epoch": {
+        "name": "Эпоха"
+      },
+      "epoch_progress": {
+        "name": "Прогресс эпохи"
+      },
+      "epoch_time_left": {
+        "name": "До конца эпохи"
+      },
+      "commission_reward": {
+        "name": "Доход с комиссии (прошлая эпоха)"
+      },
+      "vote_balance": {
+        "name": "Баланс vote-аккаунта"
+      },
+      "mev_rewards": {
+        "name": "MEV-награды (Jito)"
+      },
+      "mev_commission": {
+        "name": "Комиссия MEV"
+      }
+    },
+    "binary_sensor": {
+      "delinquent": {
+        "name": "Отстаёт"
+      }
+    }
+  }
+}

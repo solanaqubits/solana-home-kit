@@ -1,0 +1,56 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:server-network"
+      },
+      "stake": {
+        "default": "mdi:safe"
+      },
+      "commission": {
+        "default": "mdi:percent"
+      },
+      "slots_behind": {
+        "default": "mdi:timer-sand"
+      },
+      "epoch_credits": {
+        "default": "mdi:counter"
+      },
+      "identity_balance": {
+        "default": "mdi:wallet"
+      },
+      "skip_rate": {
+        "default": "mdi:skip-next-circle"
+      },
+      "epoch": {
+        "default": "mdi:calendar-sync"
+      },
+      "epoch_progress": {
+        "default": "mdi:progress-clock"
+      },
+      "epoch_time_left": {
+        "default": "mdi:clock-end"
+      },
+      "commission_reward": {
+        "default": "mdi:cash-plus"
+      },
+      "vote_balance": {
+        "default": "mdi:wallet-outline"
+      },
+      "mev_rewards": {
+        "default": "mdi:lightning-bolt"
+      },
+      "mev_commission": {
+        "default": "mdi:percent-outline"
+      }
+    },
+    "binary_sensor": {
+      "delinquent": {
+        "default": "mdi:check-network",
+        "state": {
+          "on": "mdi:alert-octagon"
+        }
+      }
+    }
+  }
+}

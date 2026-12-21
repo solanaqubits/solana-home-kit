@@ -1,0 +1,83 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Solana validator",
+        "description": "Enter the public vote account. Never enter private keys.",
+        "data": {
+          "vote_account": "Vote account",
+          "rpc_url": "RPC URL"
+        },
+        "data_description": {
+          "vote_account": "Public key of the vote account (as on svt.one or validators.app).",
+          "rpc_url": "Public mainnet RPC by default. Use your own RPC to avoid rate limits."
+        }
+      }
+    },
+    "error": {
+      "invalid_pubkey": "This is not a valid Solana public key.",
+      "invalid_url": "URL must start with http:// or https://.",
+      "not_found": "Vote account not found on-chain.",
+      "cannot_connect": "Cannot reach the RPC."
+    },
+    "abort": {
+      "already_configured": "This vote account is already added."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "active": "Voting",
+          "delinquent": "Delinquent",
+          "not_found": "Not found"
+        }
+      },
+      "stake": {
+        "name": "Active stake"
+      },
+      "commission": {
+        "name": "Commission"
+      },
+      "slots_behind": {
+        "name": "Vote lag"
+      },
+      "epoch_credits": {
+        "name": "Epoch credits"
+      },
+      "identity_balance": {
+        "name": "Identity balance"
+      },
+      "skip_rate": {
+        "name": "Skip rate"
+      },
+      "epoch": {
+        "name": "Epoch"
+      },
+      "epoch_progress": {
+        "name": "Epoch progress"
+      },
+      "epoch_time_left": {
+        "name": "Epoch time left"
+      },
+      "commission_reward": {
+        "name": "Commission reward (last epoch)"
+      },
+      "vote_balance": {
+        "name": "Vote account balance"
+      },
+      "mev_rewards": {
+        "name": "MEV rewards (Jito)"
+      },
+      "mev_commission": {
+        "name": "MEV commission"
+      }
+    },
+    "binary_sensor": {
+      "delinquent": {
+        "name": "Delinquent"
+      }
+    }
+  }
+}

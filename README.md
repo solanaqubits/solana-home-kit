@@ -1,11 +1,29 @@
-# Solana Home Kit for Home Assistant
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/solana_home_kit/brand/dark_logo.png">
+  <img alt="Solana Home Kit" src="custom_components/solana_home_kit/brand/logo.png" height="96">
+</picture>
 
-Solana in your Home Assistant, read-only and keyless:
+# Solana Home Kit
+
+Solana for smart-home platforms, read-only and keyless.
+
+## Supported platforms
+
+| Platform | Status | Folder |
+|---|---|---|
+| Home Assistant 2025.1+ (HACS or manual) | ✅ available | `custom_components/solana_home_kit` |
+| Homey | planned | |
+| ioBroker | planned | |
+| openHAB | planned | |
+
+## Home Assistant
+
+Solana in your Home Assistant:
 - **validator monitoring** by its public vote account: health, rewards, costs (Alpenglow VAT), stake by pool, alerts;
 - **wallet portfolios** for any number of public addresses: SOL, native stakes and tokens in USD, with history;
 - **read-only websocket commands** for dashboards, for example a staking form where the user's own browser wallet signs.
 
-No private keys, no API keys. The integration domain stays `solana_validator` for compatibility with existing installs.
+No private keys, no API keys. Integration domain: `solana_home_kit` (it was `solana_validator` before 0.5.0; see *Upgrading from 0.4* below).
 
 > **Monitoring only.** This integration does not run, install or manage a validator node, and it never touches validator keys.
 > It watches an existing validator from the outside, using public on-chain data, so you can see its health and rewards in Home Assistant
@@ -89,14 +107,14 @@ Not yet included: DeFi positions (lending, LP, perps) and liquid-staking pool de
 
 ### Staking panel (read-only RPC for dashboards)
 
-The public Solana RPC refuses requests from browser pages. For dashboards, the integration therefore offers the websocket command `solana_validator/rpc`, which uses the configured RPC. It runs only for authenticated Home Assistant users and allows only these read methods:
+The public Solana RPC refuses requests from browser pages. For dashboards, the integration therefore offers the websocket command `solana_home_kit/rpc`, which uses the configured RPC. It runs only for authenticated Home Assistant users and allows only these read methods:
 - `getVoteAccounts`, only with a `votePubkey` filter;
 - `getStakeMinimumDelegation`, `getMinimumBalanceForRentExemption`, `getBalance`;
 - `getLatestBlockhash`, `getEpochInfo`, `getSignatureStatuses`;
 - `getProgramAccounts`, only for listing the stake accounts of one wallet (stake program, `jsonParsed`, `dataSize` 200, `memcmp` on the staker or withdrawer offset);
 - `getTokenAccountsByOwner`, only for the Token and Token-2022 programs with `jsonParsed`.
 
-A second command, `solana_validator/portfolio` with `address`, returns the same portfolio data as the wallet sensors for any public address, without saving it. A dashboard can use it to show the wallet the user has just connected.
+A second command, `solana_home_kit/portfolio` with `address`, returns the same portfolio data as the wallet sensors for any public address, without saving it. A dashboard can use it to show the wallet the user has just connected.
 
 This is enough for a staking form where the user picks any validator, sees their stake accounts and can unstake or withdraw; the user's own browser wallet signs and sends every transaction. Home Assistant never signs or sends anything.
 
@@ -115,10 +133,20 @@ actions:
 
 ## Install
 
-**HACS:** HACS → ⋮ → Custom repositories → `https://github.com/solanaqubits/ha-solana-home-kit` (type Integration) → install → restart Home Assistant.
+**HACS:** HACS → ⋮ → Custom repositories → `https://github.com/solanaqubits/solana-home-kit` (type Integration) → install → restart Home Assistant.
 
 **Manual:**
-Copy `custom_components/solana_validator` into `<config>/custom_components/`, restart Home Assistant, then *Settings → Devices & services → Add integration → Solana Home Kit* and enter the vote account.
+Copy `custom_components/solana_home_kit` into `<config>/custom_components/`, restart Home Assistant, then *Settings → Devices & services → Add integration → Solana Home Kit* and enter the vote account.
+
+## Upgrading from 0.4
+
+0.5.0 renames the domain from `solana_validator` to `solana_home_kit`. Delete `custom_components/solana_validator`, install the new folder, restart, and add your validator and wallets again. History of the old entities is not carried over.
+
+## Brand
+
+The icon and logo are original artwork of this project (a house with a rising line), drawn in the Solana palette. They do not contain the Solana logomark or Home Assistant branding. Sources: `brand-src/*.svg`. Home Assistant 2026.3+ shows them from `custom_components/solana_home_kit/brand/`.
+
+Solana Home Kit is an independent community project, not affiliated with or endorsed by the Solana Foundation or Home Assistant.
 
 ## Tests
 
@@ -126,11 +154,11 @@ Copy `custom_components/solana_validator` into `<config>/custom_components/`, re
 
 ```
 docker exec homeassistant mkdir -p /tmp/svtest/custom_components
-docker cp custom_components/solana_validator homeassistant:/tmp/svtest/custom_components/
+docker cp custom_components/solana_home_kit homeassistant:/tmp/svtest/custom_components/
 docker exec -i homeassistant python - < tests/run_in_ha_container.py
 ```
 
-Status: 0.4.1 (early). MIT licence. Translations: English, Russian.
+Status: 0.5.0 (early). MIT licence. Translations: English, Russian.
 
 ## Not in scope
 

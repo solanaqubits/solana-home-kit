@@ -1,0 +1,14 @@
+{
+  "domain": "solana_home_kit",
+  "name": "Solana Home Kit",
+  "codeowners": [
+    "@solanaqubits"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/solanaqubits/solana-home-kit",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/solanaqubits/solana-home-kit/issues",
+  "requirements": [],
+  "version": "0.5.0"
+}

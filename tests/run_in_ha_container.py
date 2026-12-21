@@ -1,4 +1,4 @@
-# Detached HA core test for the solana_validator custom integration. Fake API, no network, real HA running untouched.
+# Detached HA core test for the solana_home_kit custom integration. Fake API, no network, real HA running untouched.
 # Run: docker cp custom_components into /tmp/svtest, then `docker compose exec -T homeassistant python - < tests/run_in_ha_container.py`
 import asyncio, sys, tempfile, shutil, os
 from unittest.mock import patch
@@ -37,8 +37,8 @@ async def main(cfg):
     h.config_entries = config_entries.ConfigEntries(h, {})
     from homeassistant import bootstrap
     assert await bootstrap.async_load_base_functionality(h)
-    from custom_components.solana_validator import api as A
-    from custom_components.solana_validator.const import DOMAIN
+    from custom_components.solana_home_kit import api as A
+    from custom_components.solana_home_kit.const import DOMAIN
 
     async def epoch_info(self):
         if state['down']: raise A.SolanaApiError('down')
@@ -89,7 +89,7 @@ async def main(cfg):
         p = {SOLM: (100, 0), 'USDC': (1, 0), 'JUP': (0.2, 25), 'PYUSD': (1, 0), 'SPAM': (0.001, 0)}
         return {m: {'usdPrice': p[m][0], 'priceChange24h': p[m][1]} for m in mints if m in p}
 
-    import custom_components.solana_validator as I, custom_components.solana_validator.config_flow as CF
+    import custom_components.solana_home_kit as I, custom_components.solana_home_kit.config_flow as CF
     with patch.object(I, 'async_get_clientsession', lambda hass: None), patch.object(CF, 'async_get_clientsession', lambda hass: None), patch.multiple(A.SolanaApi, epoch_info=epoch_info, vote_account=vote_account, balance=balance,
                         block_production=block_production, inflation_reward=inflation_reward, jito=jito, slot_seconds=slot_seconds,
                         account_size=account_size, rent_exempt=rent_exempt, trillium=trillium, stakewiz=stakewiz, stakewiz_stakes=stakewiz_stakes,
@@ -168,7 +168,7 @@ async def main(cfg):
         assert h.states.get(ents['net_income']) is None or h.states.get(ents['net_income']).state == 'unavailable'
         assert st('status').state == 'active'
         # read-only RPC websocket command for dashboards
-        from custom_components.solana_validator import websocket as WS
+        from custom_components.solana_home_kit import websocket as WS
         import voluptuous as vol
         calls = []
         async def fake_rpc(self, method, params=None): calls.append(method); return {'value': 1000000000}
@@ -178,35 +178,35 @@ async def main(cfg):
             def send_error(self, i, code, m): self.out.append(('err', code))
             def async_handle_exception(self, msg, err): self.out.append(('exc', repr(err)))
         schema = vol.Schema(WS.ws_rpc._ws_schema, extra=vol.ALLOW_EXTRA)
-        for bad in ({'id': 1, 'type': 'solana_validator/rpc', 'method': 'sendTransaction', 'params': []}, {'id': 1, 'type': 'solana_validator/rpc', 'method': 'requestAirdrop'}):
+        for bad in ({'id': 1, 'type': 'solana_home_kit/rpc', 'method': 'sendTransaction', 'params': []}, {'id': 1, 'type': 'solana_home_kit/rpc', 'method': 'requestAirdrop'}):
             try: schema(bad); raise AssertionError('write method accepted')
             except vol.Invalid: pass
         with patch.object(A.SolanaApi, 'rpc', fake_rpc):
-            c = Conn(); WS.ws_rpc(h, c, schema({'id': 2, 'type': 'solana_validator/rpc', 'method': 'getStakeMinimumDelegation'})); await h.async_block_till_done()
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 2, 'type': 'solana_home_kit/rpc', 'method': 'getStakeMinimumDelegation'})); await h.async_block_till_done()
             assert c.out == [('ok', {'value': 1000000000})], c.out
-            c = Conn(); WS.ws_rpc(h, c, schema({'id': 3, 'type': 'solana_validator/rpc', 'method': 'getVoteAccounts', 'params': []})); await h.async_block_till_done()
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 3, 'type': 'solana_home_kit/rpc', 'method': 'getVoteAccounts', 'params': []})); await h.async_block_till_done()
             assert c.out == [('err', 'invalid_format')] and calls == ['getStakeMinimumDelegation'], (c.out, calls)
-            c = Conn(); WS.ws_rpc(h, c, schema({'id': 4, 'type': 'solana_validator/rpc', 'method': 'getVoteAccounts', 'params': [{'votePubkey': VOTE}]})); await h.async_block_till_done()
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 4, 'type': 'solana_home_kit/rpc', 'method': 'getVoteAccounts', 'params': [{'votePubkey': VOTE}]})); await h.async_block_till_done()
             assert c.out[0][0] == 'ok' and calls[-1] == 'getVoteAccounts'
             STK = 'Stake11111111111111111111111111111111111111'
             good = [STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}, {'memcmp': {'offset': 44, 'bytes': VOTE}}]}]
-            c = Conn(); WS.ws_rpc(h, c, schema({'id': 5, 'type': 'solana_validator/rpc', 'method': 'getProgramAccounts', 'params': good})); await h.async_block_till_done()
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 5, 'type': 'solana_home_kit/rpc', 'method': 'getProgramAccounts', 'params': good})); await h.async_block_till_done()
             assert c.out[0][0] == 'ok' and calls[-1] == 'getProgramAccounts', c.out
             for bad in ([STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}]}],
                         ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', good[1]],
                         [STK, {'encoding': 'base64', 'filters': good[1]['filters']}],
                         [STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}, {'memcmp': {'offset': 124, 'bytes': VOTE}}]}]):
-                n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 6, 'type': 'solana_validator/rpc', 'method': 'getProgramAccounts', 'params': bad})); await h.async_block_till_done()
+                n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 6, 'type': 'solana_home_kit/rpc', 'method': 'getProgramAccounts', 'params': bad})); await h.async_block_till_done()
                 assert c.out == [('err', 'invalid_format')] and len(calls) == n, (bad, c.out)
             TOK = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
-            c = Conn(); WS.ws_rpc(h, c, schema({'id': 7, 'type': 'solana_validator/rpc', 'method': 'getTokenAccountsByOwner', 'params': [VOTE, {'programId': TOK}, {'encoding': 'jsonParsed'}]})); await h.async_block_till_done()
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 7, 'type': 'solana_home_kit/rpc', 'method': 'getTokenAccountsByOwner', 'params': [VOTE, {'programId': TOK}, {'encoding': 'jsonParsed'}]})); await h.async_block_till_done()
             assert c.out[0][0] == 'ok' and calls[-1] == 'getTokenAccountsByOwner', c.out
             for bad in ([VOTE, {'programId': STK}, {'encoding': 'jsonParsed'}], [VOTE, {'mint': 'USDC'}, {'encoding': 'jsonParsed'}],
                         [VOTE, {'programId': TOK}, {'encoding': 'base64'}], ['bad', {'programId': TOK}, {'encoding': 'jsonParsed'}], [VOTE, {'programId': TOK}]):
-                n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 8, 'type': 'solana_validator/rpc', 'method': 'getTokenAccountsByOwner', 'params': bad})); await h.async_block_till_done()
+                n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 8, 'type': 'solana_home_kit/rpc', 'method': 'getTokenAccountsByOwner', 'params': bad})); await h.async_block_till_done()
                 assert c.out == [('err', 'invalid_format')] and len(calls) == n, (bad, c.out)
         # diagnostics redact keys
-        from custom_components.solana_validator.diagnostics import async_get_config_entry_diagnostics
+        from custom_components.solana_home_kit.diagnostics import async_get_config_entry_diagnostics
         d = await async_get_config_entry_diagnostics(h, entry)
         assert VOTE not in str(d) and NODE not in str(d), d
         # translations load (ru)
@@ -240,7 +240,7 @@ async def main(cfg):
         # metadata is cached: a refresh asks Jupiter only for nothing new
         n = len(meta_calls); await went.runtime_data.wallet.async_refresh(); await h.async_block_till_done(); assert len(meta_calls) == n, meta_calls
         # history is recorded without the holdings list
-        from custom_components.solana_validator.sensor import WalletSensor
+        from custom_components.solana_home_kit.sensor import WalletSensor
         assert 'holdings' in WalletSensor._unrecorded_attributes
         # duplicate wallet rejected
         r = await fl.async_init(DOMAIN, context={'source': 'user'}); r = await fl.async_configure(r['flow_id'], {'next_step_id': 'wallet'})
@@ -255,15 +255,15 @@ async def main(cfg):
         assert float(ws('total_value').state) == 2530.0 and float(ws('tokens_value').state) == 1130.0, ws('total_value')
         # portfolio websocket command for any public address
         pschema = vol.Schema(WS.ws_portfolio._ws_schema, extra=vol.ALLOW_EXTRA)
-        try: pschema({'id': 9, 'type': 'solana_validator/portfolio', 'address': 'bad address'}); raise AssertionError('bad address accepted')
+        try: pschema({'id': 9, 'type': 'solana_home_kit/portfolio', 'address': 'bad address'}); raise AssertionError('bad address accepted')
         except vol.Invalid: pass
-        c = Conn(); WS.ws_portfolio(h, c, pschema({'id': 10, 'type': 'solana_validator/portfolio', 'address': WALLET})); await h.async_block_till_done()
+        c = Conn(); WS.ws_portfolio(h, c, pschema({'id': 10, 'type': 'solana_home_kit/portfolio', 'address': WALLET})); await h.async_block_till_done()
         assert c.out[0][0] == 'ok' and c.out[0][1]['total_usd'] == 1530.0, c.out
         d = await async_get_config_entry_diagnostics(h, went)
         assert WALLET not in str(d) and 'holdings' not in d['wallet'] and d['wallet']['total_usd'] == 2530.0, d
         assert await h.config_entries.async_unload(went.entry_id)
         assert await h.config_entries.async_unload(entry.entry_id)
-    print('solana_validator integration checks OK')
+    print('solana_home_kit integration checks OK')
     await h.async_stop(force=True)
 
 

@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-DOMAIN = "solana_validator"
+DOMAIN = "solana_home_kit"
 
 CONF_VOTE_ACCOUNT = "vote_account"
 CONF_RPC_URL = "rpc_url"

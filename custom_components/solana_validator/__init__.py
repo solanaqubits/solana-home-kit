@@ -1,4 +1,4 @@
-"""Solana Validator integration: read-only monitoring of a vote account or a wallet portfolio."""
+"""Solana Home Kit integration: read-only monitoring of a vote account or a wallet portfolio."""
 
 from __future__ import annotations
 

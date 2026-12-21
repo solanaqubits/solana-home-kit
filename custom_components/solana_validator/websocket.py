@@ -98,7 +98,7 @@ async def ws_rpc(hass: HomeAssistant, connection: websocket_api.ActiveConnection
         return
     api = _api(hass)
     if api is None:
-        connection.send_error(msg["id"], "not_loaded", "Add the Solana Validator integration first")
+        connection.send_error(msg["id"], "not_loaded", "Add the Solana Home Kit integration first")
         return
     try:
         result = await api.rpc(msg["method"], params)
@@ -119,7 +119,7 @@ async def ws_rpc(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 async def ws_portfolio(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     api = _api(hass)
     if api is None:
-        connection.send_error(msg["id"], "not_loaded", "Add the Solana Validator integration first")
+        connection.send_error(msg["id"], "not_loaded", "Add the Solana Home Kit integration first")
         return
     cache = hass.data.setdefault(f"{DOMAIN}_token_meta", {})
     try:

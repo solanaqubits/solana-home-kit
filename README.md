@@ -1,6 +1,11 @@
-# Solana Validator for Home Assistant
+# Solana Home Kit for Home Assistant
 
-Read-only monitoring of a Solana validator by its **public vote account**, and portfolio tracking of any **public wallet address**. No private keys, no API keys.
+Solana in your Home Assistant, read-only and keyless:
+- **validator monitoring** by its public vote account: health, rewards, costs (Alpenglow VAT), stake by pool, alerts;
+- **wallet portfolios** for any number of public addresses: SOL, native stakes and tokens in USD, with history;
+- **read-only websocket commands** for dashboards, for example a staking form where the user's own browser wallet signs.
+
+No private keys, no API keys. The integration domain stays `solana_validator` for compatibility with existing installs.
 
 > **Monitoring only.** This integration does not run, install or manage a validator node, and it never touches validator keys.
 > It watches an existing validator from the outside, using public on-chain data, so you can see its health and rewards in Home Assistant
@@ -59,7 +64,7 @@ Every hour, rewards and insights:
 | Vote success | % | Stakewiz; attributes: `inclusion_success`, `uptime` |
 | Node version | diagnostic | Stakewiz; attributes: `client`, `version_valid` |
 
-**Options** (*Settings → Devices & services → Solana Validator → Configure*):
+**Options** (*Settings → Devices & services → Solana Home Kit → Configure*):
 - turn the Stakewiz/Trillium sources on or off;
 - set a monthly **server cost in USD**. The net income sensor then gets a `server_cost_usd_per_epoch` attribute, so a dashboard can show profit after hosting.
 
@@ -67,7 +72,7 @@ Every hour, rewards and insights:
 
 ## Wallet portfolio (0.4)
 
-*Add integration → Solana Validator → Wallet portfolio*, then paste a public wallet address. Add as many wallets as you like; each one is a device with four sensors, updated every 15 minutes:
+*Add integration → Solana Home Kit → Wallet portfolio*, then paste a public wallet address. Add as many wallets as you like (*Settings → Devices & services → Solana Home Kit → Add entry*); each one is a device with four sensors, updated every 15 minutes:
 
 | Sensor | Unit | What it shows |
 |---|---|---|
@@ -110,10 +115,10 @@ actions:
 
 ## Install
 
-**HACS:** HACS → ⋮ → Custom repositories → `https://github.com/solanaqubits/ha-solana-validator` (type Integration) → install → restart Home Assistant.
+**HACS:** HACS → ⋮ → Custom repositories → `https://github.com/solanaqubits/ha-solana-home-kit` (type Integration) → install → restart Home Assistant.
 
 **Manual:**
-Copy `custom_components/solana_validator` into `<config>/custom_components/`, restart Home Assistant, then *Settings → Devices & services → Add integration → Solana Validator* and enter the vote account.
+Copy `custom_components/solana_validator` into `<config>/custom_components/`, restart Home Assistant, then *Settings → Devices & services → Add integration → Solana Home Kit* and enter the vote account.
 
 ## Tests
 
@@ -125,7 +130,7 @@ docker cp custom_components/solana_validator homeassistant:/tmp/svtest/custom_co
 docker exec -i homeassistant python - < tests/run_in_ha_container.py
 ```
 
-Status: 0.4.0 (early). MIT licence. Translations: English, Russian.
+Status: 0.4.1 (early). MIT licence. Translations: English, Russian.
 
 ## Not in scope
 

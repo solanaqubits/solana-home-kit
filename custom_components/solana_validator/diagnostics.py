@@ -1,4 +1,4 @@
-"""Diagnostics for Solana Validator (public data only)."""
+"""Diagnostics for Solana Home Kit (public data only)."""
 
 from __future__ import annotations
 

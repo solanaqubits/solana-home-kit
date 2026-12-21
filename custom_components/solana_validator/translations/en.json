@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add to Solana",
+        "title": "Solana Home Kit",
         "description": "Track a validator or a wallet. Only public addresses, never private keys.",
         "menu_options": {
           "validator": "Validator (vote account)",

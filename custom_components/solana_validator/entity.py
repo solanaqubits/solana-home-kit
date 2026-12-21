@@ -1,4 +1,4 @@
-"""Base entity for Solana Validator."""
+"""Base entity for Solana Home Kit."""
 
 from __future__ import annotations
 

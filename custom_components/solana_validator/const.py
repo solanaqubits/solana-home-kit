@@ -1,4 +1,4 @@
-"""Constants for the Solana Validator integration."""
+"""Constants for the Solana Home Kit integration."""
 
 from datetime import timedelta
 

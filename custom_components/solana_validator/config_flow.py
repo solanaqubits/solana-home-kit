@@ -1,4 +1,4 @@
-"""Config flow for Solana Validator."""
+"""Config flow for Solana Home Kit."""
 
 from __future__ import annotations
 

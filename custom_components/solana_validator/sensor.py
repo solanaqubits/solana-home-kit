@@ -1,4 +1,4 @@
-"""Sensors for Solana Validator."""
+"""Sensors for Solana Home Kit."""
 
 from __future__ import annotations
 

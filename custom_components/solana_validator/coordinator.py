@@ -1,4 +1,4 @@
-"""Data update coordinators for Solana Validator."""
+"""Data update coordinators for Solana Home Kit."""
 
 from __future__ import annotations
 

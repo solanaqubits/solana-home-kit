@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Добавить в Solana",
+        "title": "Solana Home Kit",
         "description": "Отслеживать валидатор или кошелёк. Только публичные адреса, приватные ключи не нужны.",
         "menu_options": {
           "validator": "Валидатор (vote-аккаунт)",

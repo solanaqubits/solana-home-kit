@@ -64,6 +64,16 @@ Every hour, rewards and insights:
 
 **Failures.** When the RPC is unreachable, status entities become `unavailable`, never zeros. If Jito, Stakewiz or Trillium fail, only their entities are blank.
 
+### Staking panel (read-only RPC for dashboards)
+
+The public Solana RPC refuses requests from browser pages. For dashboards, the integration therefore offers the websocket command `solana_validator/rpc`, which uses the configured RPC. It runs only for authenticated Home Assistant users and allows only these read methods:
+- `getVoteAccounts`, only with a `votePubkey` filter;
+- `getStakeMinimumDelegation`, `getMinimumBalanceForRentExemption`, `getBalance`;
+- `getLatestBlockhash`, `getEpochInfo`, `getSignatureStatuses`;
+- `getProgramAccounts`, only for listing the stake accounts of one wallet (stake program, `jsonParsed`, `dataSize` 200, `memcmp` on the staker or withdrawer offset).
+
+This is enough for a staking form where the user picks any validator, sees their stake accounts and can unstake or withdraw; the user's own browser wallet signs and sends every transaction. Home Assistant never signs or sends anything.
+
 ### Example automation
 
 ```yaml
@@ -86,7 +96,7 @@ Copy `custom_components/solana_validator` into `<config>/custom_components/`, re
 
 ## Tests
 
-`tests/run_in_ha_container.py` runs a detached Home Assistant core with a fake API. It covers config flow errors, duplicate abort, all entities, delinquent, low VAT, RPC/Jito/Stakewiz/Trillium outages, the options flow, diagnostics redaction and translations:
+`tests/run_in_ha_container.py` runs a detached Home Assistant core with a fake API. It covers config flow errors, duplicate abort, all entities, delinquent, low VAT, RPC/Jito/Stakewiz/Trillium outages, the options flow, the read-only RPC command, diagnostics redaction and translations:
 
 ```
 docker exec homeassistant mkdir -p /tmp/svtest/custom_components
@@ -94,7 +104,7 @@ docker cp custom_components/solana_validator homeassistant:/tmp/svtest/custom_co
 docker exec -i homeassistant python - < tests/run_in_ha_container.py
 ```
 
-Status: 0.2.0 (early). MIT licence. Translations: English, Russian.
+Status: 0.3.1 (early). MIT licence. Translations: English, Russian.
 
 ## Not in scope
 

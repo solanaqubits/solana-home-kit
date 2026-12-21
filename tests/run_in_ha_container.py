@@ -129,6 +129,37 @@ async def main(cfg):
         assert entry.runtime_data.rewards.data['server_cost_usd_per_epoch'] == 1.0, entry.runtime_data.rewards.data
         assert h.states.get(ents['net_income']) is None or h.states.get(ents['net_income']).state == 'unavailable'
         assert st('status').state == 'active'
+        # read-only RPC websocket command for dashboards
+        from custom_components.solana_validator import websocket as WS
+        import voluptuous as vol
+        calls = []
+        async def fake_rpc(self, method, params=None): calls.append(method); return {'value': 1000000000}
+        class Conn:
+            def __init__(self): self.out = []
+            def send_result(self, i, r): self.out.append(('ok', r))
+            def send_error(self, i, code, m): self.out.append(('err', code))
+            def async_handle_exception(self, msg, err): self.out.append(('exc', repr(err)))
+        schema = vol.Schema(WS.ws_rpc._ws_schema, extra=vol.ALLOW_EXTRA)
+        for bad in ({'id': 1, 'type': 'solana_validator/rpc', 'method': 'sendTransaction', 'params': []}, {'id': 1, 'type': 'solana_validator/rpc', 'method': 'requestAirdrop'}):
+            try: schema(bad); raise AssertionError('write method accepted')
+            except vol.Invalid: pass
+        with patch.object(A.SolanaApi, 'rpc', fake_rpc):
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 2, 'type': 'solana_validator/rpc', 'method': 'getStakeMinimumDelegation'})); await h.async_block_till_done()
+            assert c.out == [('ok', {'value': 1000000000})], c.out
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 3, 'type': 'solana_validator/rpc', 'method': 'getVoteAccounts', 'params': []})); await h.async_block_till_done()
+            assert c.out == [('err', 'invalid_format')] and calls == ['getStakeMinimumDelegation'], (c.out, calls)
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 4, 'type': 'solana_validator/rpc', 'method': 'getVoteAccounts', 'params': [{'votePubkey': VOTE}]})); await h.async_block_till_done()
+            assert c.out[0][0] == 'ok' and calls[-1] == 'getVoteAccounts'
+            STK = 'Stake11111111111111111111111111111111111111'
+            good = [STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}, {'memcmp': {'offset': 44, 'bytes': VOTE}}]}]
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 5, 'type': 'solana_validator/rpc', 'method': 'getProgramAccounts', 'params': good})); await h.async_block_till_done()
+            assert c.out[0][0] == 'ok' and calls[-1] == 'getProgramAccounts', c.out
+            for bad in ([STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}]}],
+                        ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', good[1]],
+                        [STK, {'encoding': 'base64', 'filters': good[1]['filters']}],
+                        [STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}, {'memcmp': {'offset': 124, 'bytes': VOTE}}]}]):
+                n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 6, 'type': 'solana_validator/rpc', 'method': 'getProgramAccounts', 'params': bad})); await h.async_block_till_done()
+                assert c.out == [('err', 'invalid_format')] and len(calls) == n, (bad, c.out)
         # diagnostics redact keys
         from custom_components.solana_validator.diagnostics import async_get_config_entry_diagnostics
         d = await async_get_config_entry_diagnostics(h, entry)

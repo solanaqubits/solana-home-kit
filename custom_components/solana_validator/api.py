@@ -37,6 +37,10 @@ class SolanaApi:
             raise SolanaApiError(f"{method}: {data.get('error') if isinstance(data, dict) else data}")
         return data.get("result")
 
+    async def rpc(self, method: str, params: list[Any] | None = None) -> Any:
+        """Public passthrough used by the read-only websocket command."""
+        return await self._rpc(method, params)
+
     async def _get(self, name: str, url: str) -> Any:
         """GET JSON. Returns None on 404."""
         try:

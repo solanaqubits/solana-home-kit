@@ -2,6 +2,10 @@
 
 Read-only monitoring of a Solana validator by its **public vote account**. No private keys, no wallets, no API keys.
 
+> **Monitoring only.** This integration does not run, install or manage a validator node, and it never touches validator keys.
+> It watches an existing validator from the outside, using public on-chain data, so you can see its health and rewards in Home Assistant
+> and build alerts and automations on top of it.
+
 Data sources (public):
 - Solana JSON-RPC (`getEpochInfo`, `getVoteAccounts`, `getBalance`, `getBlockProduction`, `getInflationReward`), public mainnet RPC by default — use your own RPC to avoid rate limits;
 - Jito Kobe API (`/api/v1/validators/{vote}`) for MEV rewards.
@@ -44,6 +48,10 @@ docker exec -i homeassistant python - < tests/run_in_ha_container.py
 ```
 
 Status: 0.1.0 (early). MIT licence.
+
+## Not in scope
+
+Running a node, key management, voting, stake operations or any transaction. Use your validator tooling for that.
 
 ## Ideas
 

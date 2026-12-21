@@ -11,10 +11,11 @@ from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .coordinator import SolanaConfigEntry
-from .entity import SolanaEntity
+from .coordinator import SolanaConfigEntry, WalletRuntime
+from .entity import SolanaEntity, WalletEntity
 
 SOL = "SOL"
+USD = "USD"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -139,8 +140,37 @@ REWARD_SENSORS: tuple[SolanaSensorDescription, ...] = (
 )
 
 
+WALLET_SENSORS: tuple[SolanaSensorDescription, ...] = (
+    SolanaSensorDescription(
+        key="total_value", native_unit_of_measurement=USD, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2, value=lambda d: d.get("total_usd"),
+        attrs=lambda d: {k: d.get(k) for k in ("total_sol", "change_24h_usd", "change_24h_pct", "sol_price", "allocation")},
+    ),
+    SolanaSensorDescription(
+        key="sol_balance", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=3, value=lambda d: d.get("sol"),
+    ),
+    SolanaSensorDescription(
+        key="staked_sol", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=3, value=lambda d: d.get("staked_sol"),
+        attrs=lambda d: {"accounts": d.get("stake_accounts"), "validators": d.get("stake_validators"), **(d.get("stake_status") or {})},
+    ),
+    SolanaSensorDescription(
+        key="tokens_value", native_unit_of_measurement=USD, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2, value=lambda d: d.get("tokens_usd"),
+        attrs=lambda d: {
+            k: d.get(k)
+            for k in ("token_count", "nft_count", "unpriced_count", "unverified_count", "unverified_usd", "count_unverified", "holdings")
+        },
+    ),
+)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: SolanaConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     rt = entry.runtime_data
+    if isinstance(rt, WalletRuntime):
+        async_add_entities([WalletSensor(rt.wallet, d) for d in WALLET_SENSORS])
+        return
     async_add_entities(
         [SolanaSensor(rt.status, d) for d in STATUS_SENSORS]
         + [SolanaSensor(rt.rewards, d) for d in REWARD_SENSORS if rt.rewards.extra or not d.extra]
@@ -162,3 +192,17 @@ class SolanaSensor(SolanaEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         fn = self.entity_description.attrs
         return fn(self.coordinator.data or {}) if fn else None
+
+
+class WalletSensor(WalletEntity, SensorEntity):
+    """Portfolio sensor; the recorder keeps the state history, not the holdings list."""
+
+    entity_description: SolanaSensorDescription
+    _unrecorded_attributes = frozenset({"holdings", "allocation"})
+
+    def __init__(self, coordinator, description: SolanaSensorDescription) -> None:
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+
+    native_value = SolanaSensor.native_value
+    extra_state_attributes = SolanaSensor.extra_state_attributes

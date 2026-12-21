@@ -1,6 +1,6 @@
 # Solana Validator for Home Assistant
 
-Read-only monitoring of a Solana validator by its **public vote account**. No private keys, no wallets, no API keys.
+Read-only monitoring of a Solana validator by its **public vote account**, and portfolio tracking of any **public wallet address**. No private keys, no API keys.
 
 > **Monitoring only.** This integration does not run, install or manage a validator node, and it never touches validator keys.
 > It watches an existing validator from the outside, using public on-chain data, so you can see its health and rewards in Home Assistant
@@ -14,6 +14,7 @@ Data sources (all public, read-only):
   - [Trillium](https://trillium.so) API for per-epoch economics (block rewards, VAT) and stake by pool.
 
   These services receive only the public vote account. Thanks to both projects for their open APIs.
+- **Jupiter** public APIs (`lite-api.jup.ag`, no key) for token prices and names in wallet portfolios. Only token mints are sent, never the wallet address.
 
 ## Built for Alpenglow
 
@@ -64,13 +65,33 @@ Every hour, rewards and insights:
 
 **Failures.** When the RPC is unreachable, status entities become `unavailable`, never zeros. If Jito, Stakewiz or Trillium fail, only their entities are blank.
 
+## Wallet portfolio (0.4)
+
+*Add integration → Solana Validator → Wallet portfolio*, then paste a public wallet address. Add as many wallets as you like; each one is a device with four sensors, updated every 15 minutes:
+
+| Sensor | Unit | What it shows |
+|---|---|---|
+| Portfolio value | USD | SOL + staked SOL + counted tokens. Attributes: `total_sol`, `change_24h_usd`, `change_24h_pct`, `sol_price`, `allocation` |
+| SOL balance | SOL | Native SOL in the wallet |
+| Staked SOL | SOL | All native stake accounts the wallet can withdraw. Attributes: `accounts`, `validators`, `active`, `activating`, `deactivating`, `inactive` |
+| Tokens value | USD | SPL and Token-2022 tokens. Attributes: `token_count`, `nft_count`, `unpriced_count`, `unverified_count`, `unverified_usd`, `holdings` (top 20) |
+
+All four have `state_class: measurement`, so Home Assistant keeps long-term statistics and history graphs. The `holdings` and `allocation` lists are not written to the database.
+
+**Spam tokens.** Airdropped spam often has a fake price. By default only tokens marked verified by Jupiter count towards the total; the rest are listed with their value but left out. Turn on *Count unverified tokens* in the wallet's options to include them. NFTs (amount 1, no decimals) are counted but not valued.
+
+Not yet included: DeFi positions (lending, LP, perps) and liquid-staking pool details beyond the LST token itself.
+
 ### Staking panel (read-only RPC for dashboards)
 
 The public Solana RPC refuses requests from browser pages. For dashboards, the integration therefore offers the websocket command `solana_validator/rpc`, which uses the configured RPC. It runs only for authenticated Home Assistant users and allows only these read methods:
 - `getVoteAccounts`, only with a `votePubkey` filter;
 - `getStakeMinimumDelegation`, `getMinimumBalanceForRentExemption`, `getBalance`;
 - `getLatestBlockhash`, `getEpochInfo`, `getSignatureStatuses`;
-- `getProgramAccounts`, only for listing the stake accounts of one wallet (stake program, `jsonParsed`, `dataSize` 200, `memcmp` on the staker or withdrawer offset).
+- `getProgramAccounts`, only for listing the stake accounts of one wallet (stake program, `jsonParsed`, `dataSize` 200, `memcmp` on the staker or withdrawer offset);
+- `getTokenAccountsByOwner`, only for the Token and Token-2022 programs with `jsonParsed`.
+
+A second command, `solana_validator/portfolio` with `address`, returns the same portfolio data as the wallet sensors for any public address, without saving it. A dashboard can use it to show the wallet the user has just connected.
 
 This is enough for a staking form where the user picks any validator, sees their stake accounts and can unstake or withdraw; the user's own browser wallet signs and sends every transaction. Home Assistant never signs or sends anything.
 
@@ -96,7 +117,7 @@ Copy `custom_components/solana_validator` into `<config>/custom_components/`, re
 
 ## Tests
 
-`tests/run_in_ha_container.py` runs a detached Home Assistant core with a fake API. It covers config flow errors, duplicate abort, all entities, delinquent, low VAT, RPC/Jito/Stakewiz/Trillium outages, the options flow, the read-only RPC command, diagnostics redaction and translations:
+`tests/run_in_ha_container.py` runs a detached Home Assistant core with a fake API. It covers config flow errors, duplicate abort, all entities, delinquent, low VAT, RPC/Jito/Stakewiz/Trillium outages, the options flow, the read-only RPC command, diagnostics redaction and translations, and the wallet portfolio (prices, spam filter, NFTs, stake states, metadata cache, options, portfolio command):
 
 ```
 docker exec homeassistant mkdir -p /tmp/svtest/custom_components
@@ -104,11 +125,11 @@ docker cp custom_components/solana_validator homeassistant:/tmp/svtest/custom_co
 docker exec -i homeassistant python - < tests/run_in_ha_container.py
 ```
 
-Status: 0.3.1 (early). MIT licence. Translations: English, Russian.
+Status: 0.4.0 (early). MIT licence. Translations: English, Russian.
 
 ## Not in scope
 
-Running a node, key management, voting, stake operations or any transaction. Use your validator tooling for that.
+Running a node, key management, voting, or signing any transaction. Home Assistant only reads public data; staking from a dashboard is signed by the user's own browser wallet.
 
 ## Ideas
 

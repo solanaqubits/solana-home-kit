@@ -69,6 +69,18 @@
       },
       "version": {
         "default": "mdi:tag"
+      },
+      "total_value": {
+        "default": "mdi:briefcase-variant"
+      },
+      "sol_balance": {
+        "default": "mdi:wallet"
+      },
+      "staked_sol": {
+        "default": "mdi:safe-square-outline"
+      },
+      "tokens_value": {
+        "default": "mdi:hand-coin"
       }
     },
     "binary_sensor": {

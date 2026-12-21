@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "Добавить в Solana",
+        "description": "Отслеживать валидатор или кошелёк. Только публичные адреса, приватные ключи не нужны.",
+        "menu_options": {
+          "validator": "Валидатор (vote-аккаунт)",
+          "wallet": "Портфель кошелька"
+        }
+      },
+      "validator": {
         "title": "Валидатор Solana",
         "description": "Введите публичный vote-аккаунт. Приватные ключи не вводите.",
         "data": {
@@ -10,6 +18,18 @@
         },
         "data_description": {
           "vote_account": "Публичный ключ vote-аккаунта (как на svt.one или validators.app).",
+          "rpc_url": "По умолчанию публичный RPC mainnet. Свой RPC снимает ограничения частоты."
+        }
+      },
+      "wallet": {
+        "title": "Портфель кошелька",
+        "description": "Введите публичный адрес кошелька. SOL, нативный стейкинг и токены сохраняются с историей. Никогда не вводите приватные ключи и сид-фразы.",
+        "data": {
+          "wallet": "Адрес кошелька",
+          "rpc_url": "Адрес RPC"
+        },
+        "data_description": {
+          "wallet": "Публичный адрес (как в Phantom, Solflare или Backpack).",
           "rpc_url": "По умолчанию публичный RPC mainnet. Свой RPC снимает ограничения частоты."
         }
       }
@@ -21,7 +41,7 @@
       "cannot_connect": "Нет связи с RPC."
     },
     "abort": {
-      "already_configured": "Этот vote-аккаунт уже добавлен."
+      "already_configured": "Этот адрес уже добавлен."
     }
   },
   "entity": {
@@ -99,6 +119,18 @@
       },
       "version": {
         "name": "Версия узла"
+      },
+      "total_value": {
+        "name": "Стоимость портфеля"
+      },
+      "sol_balance": {
+        "name": "Баланс SOL"
+      },
+      "staked_sol": {
+        "name": "SOL в стейкинге"
+      },
+      "tokens_value": {
+        "name": "Стоимость токенов"
       }
     },
     "binary_sensor": {
@@ -121,6 +153,15 @@
         "data_description": {
           "extra_sources": "Публичные API аналитики (без ключа): доход, VAT, APY, стейк по пулам, стейк следующей эпохи и оценка. Им передаётся только публичный vote-аккаунт.",
           "server_cost_usd_month": "Необязательно. Нужна, чтобы показать чистый доход с учётом сервера. Остаётся в Home Assistant."
+        }
+      },
+      "wallet": {
+        "title": "Портфель",
+        "data": {
+          "count_unverified": "Учитывать непроверенные токены"
+        },
+        "data_description": {
+          "count_unverified": "Выключено: токены без отметки verified в Jupiter показываются, но не входят в итог. Так спам-эйрдропы с выдуманной ценой не искажают сумму."
         }
       }
     }

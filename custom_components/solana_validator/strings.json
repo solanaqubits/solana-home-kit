@@ -2,6 +2,14 @@
   "config": {
     "step": {
       "user": {
+        "title": "Add to Solana",
+        "description": "Track a validator or a wallet. Only public addresses, never private keys.",
+        "menu_options": {
+          "validator": "Validator (vote account)",
+          "wallet": "Wallet portfolio"
+        }
+      },
+      "validator": {
         "title": "Solana validator",
         "description": "Enter the public vote account. Never enter private keys.",
         "data": {
@@ -10,6 +18,18 @@
         },
         "data_description": {
           "vote_account": "Public key of the vote account (as on svt.one or validators.app).",
+          "rpc_url": "Public mainnet RPC by default. Use your own RPC to avoid rate limits."
+        }
+      },
+      "wallet": {
+        "title": "Wallet portfolio",
+        "description": "Enter a public wallet address. SOL, native stakes and tokens are tracked with history. Never enter private keys or seed phrases.",
+        "data": {
+          "wallet": "Wallet address",
+          "rpc_url": "RPC URL"
+        },
+        "data_description": {
+          "wallet": "Public address (as shown in Phantom, Solflare or Backpack).",
           "rpc_url": "Public mainnet RPC by default. Use your own RPC to avoid rate limits."
         }
       }
@@ -21,7 +41,7 @@
       "cannot_connect": "Cannot reach the RPC."
     },
     "abort": {
-      "already_configured": "This vote account is already added."
+      "already_configured": "This address is already added."
     }
   },
   "entity": {
@@ -99,6 +119,18 @@
       },
       "version": {
         "name": "Node version"
+      },
+      "total_value": {
+        "name": "Portfolio value"
+      },
+      "sol_balance": {
+        "name": "SOL balance"
+      },
+      "staked_sol": {
+        "name": "Staked SOL"
+      },
+      "tokens_value": {
+        "name": "Tokens value"
       }
     },
     "binary_sensor": {
@@ -121,6 +153,15 @@
         "data_description": {
           "extra_sources": "Public analytics APIs (no key) for income, VAT, APY, stake by pool, next-epoch stake and score. They receive only the public vote account.",
           "server_cost_usd_month": "Optional. Used to show net income after hosting. Stays in Home Assistant."
+        }
+      },
+      "wallet": {
+        "title": "Portfolio",
+        "data": {
+          "count_unverified": "Count unverified tokens"
+        },
+        "data_description": {
+          "count_unverified": "Off: tokens that Jupiter does not mark as verified are listed but left out of the total. This hides spam airdrops with fake prices."
         }
       }
     }

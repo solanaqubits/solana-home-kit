@@ -7,7 +7,17 @@ from typing import Any
 
 import aiohttp
 
-from .const import JITO_URL, STAKEWIZ_STAKES_URL, STAKEWIZ_URL, TRILLIUM_URL
+from .const import (
+    JITO_URL,
+    JUP_PRICE_BATCH,
+    JUP_PRICE_URL,
+    JUP_TOKENS_BATCH,
+    JUP_TOKENS_URL,
+    STAKE_PROGRAM,
+    STAKEWIZ_STAKES_URL,
+    STAKEWIZ_URL,
+    TRILLIUM_URL,
+)
 
 
 class SolanaApiError(Exception):
@@ -113,3 +123,29 @@ class SolanaApi:
         if isinstance(data, dict):
             data = [data]
         return [d for d in data or [] if isinstance(d, dict) and isinstance(d.get("epoch"), int)]
+
+    async def token_accounts(self, owner: str, program: str) -> list[dict[str, Any]]:
+        res = await self._rpc("getTokenAccountsByOwner", [owner, {"programId": program}, {"encoding": "jsonParsed", "commitment": "confirmed"}])
+        return (res or {}).get("value") or []
+
+    async def stake_accounts(self, withdrawer: str) -> list[dict[str, Any]]:
+        """Stake accounts whose withdraw authority is this wallet."""
+        flt = [{"dataSize": 200}, {"memcmp": {"offset": 44, "bytes": withdrawer}}]
+        return await self._rpc("getProgramAccounts", [STAKE_PROGRAM, {"encoding": "jsonParsed", "filters": flt}]) or []
+
+    async def jup_prices(self, mints: list[str]) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for i in range(0, len(mints), JUP_PRICE_BATCH):
+            data = await self._get("jupiter price", JUP_PRICE_URL.format(ids=",".join(mints[i : i + JUP_PRICE_BATCH])))
+            if isinstance(data, dict):
+                out.update({k: v for k, v in data.items() if isinstance(v, dict)})
+        return out
+
+    async def jup_tokens(self, mints: list[str]) -> dict[str, dict[str, Any]]:
+        out: dict[str, dict[str, Any]] = {}
+        for i in range(0, len(mints), JUP_TOKENS_BATCH):
+            data = await self._get("jupiter tokens", JUP_TOKENS_URL.format(ids=",".join(mints[i : i + JUP_TOKENS_BATCH])))
+            for t in data if isinstance(data, list) else []:
+                if isinstance(t, dict) and isinstance(t.get("id"), str):
+                    out[t["id"]] = t
+        return out

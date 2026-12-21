@@ -10,6 +10,21 @@ from homeassistant.data_entry_flow import FlowResultType
 
 VOTE = 'Vote111111111111111111111111111111111111111'
 NODE = 'Node111111111111111111111111111111111111111'
+WALLET = 'Wa11et11111111111111111111111111111111111111'
+T22 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
+SOLM = 'So11111111111111111111111111111111111111112'
+U64 = '18446744073709551615'
+
+
+def tacc(mint, amount, decimals):
+    ui = amount / 10 ** decimals
+    return {'pubkey': 'x', 'account': {'data': {'parsed': {'info': {'mint': mint, 'owner': WALLET, 'tokenAmount': {
+        'amount': str(amount), 'decimals': decimals, 'uiAmount': ui, 'uiAmountString': str(ui)}}}}}}
+
+
+def sacc(lamports, act, deact):
+    return {'pubkey': 'y', 'account': {'lamports': lamports, 'data': {'parsed': {'type': 'delegated', 'info': {
+        'stake': {'delegation': {'voter': VOTE, 'stake': str(lamports - 2282880), 'activationEpoch': str(act), 'deactivationEpoch': str(deact)}}}}}}}
 state = {'group': 'current', 'down': False, 'jito_down': False, 'extra_down': False}
 
 
@@ -33,7 +48,10 @@ async def main(cfg):
         if v != VOTE: return None
         return state['group'], {'votePubkey': VOTE, 'nodePubkey': NODE, 'activatedStake': 100061 * 10**9, 'commission': 5,
                                 'lastVote': 300000480, 'rootSlot': 300000449, 'epochCredits': [[699, 10**12 + 14847542164, 10**12], [700, 10**12 + 14847542164 + 7 * 10**9, 10**12 + 14847542164]]}
-    async def balance(self, p): assert p in (NODE, VOTE); return 5_500_000_000 if p == NODE else 2_410_016_751
+    async def balance(self, p):
+        assert p in (NODE, VOTE, WALLET), p
+        if state['down']: raise A.SolanaApiError('down')
+        return {NODE: 5_500_000_000, VOTE: 2_410_016_751, WALLET: 2_500_000_000}[p]
     async def slot_seconds(self): return 0.2
     async def account_size(self, p): assert p == VOTE; return 3762
     async def rent_exempt(self, n): assert n == 3762; return 10_016_751
@@ -53,12 +71,32 @@ async def main(cfg):
         if state['jito_down']: raise A.SolanaApiError('jito down')
         return [{'epoch': 699, 'mev_rewards': 134144030, 'mev_commission_bps': 0}, {'epoch': 700, 'mev_rewards': 169012737, 'mev_commission_bps': 0}]
 
+    async def token_accounts(self, owner, program):
+        assert owner == WALLET
+        if program == T22: return [tacc('PYUSD', 10_000_000, 6)]
+        return [tacc('USDC', 100_000_000, 6), tacc('JUP', 50_000_000, 6), tacc('JUP', 50_000_000, 6), tacc('SPAM', 10**12, 6),
+                tacc('NFT1', 1, 0), tacc('ZERO', 0, 6), tacc('UNKN', 5_000, 3)]
+    async def stake_accounts(self, w):
+        assert w == WALLET
+        return [sacc(10_000_000_000, 600, U64), sacc(1_000_000_000, 650, 700), sacc(500_000_000, 600, 650)]
+    meta_calls = []
+    async def jup_tokens(self, mints):
+        meta_calls.append(sorted(mints))
+        known = {'USDC': ('USDC', True), 'JUP': ('JUP', True), 'PYUSD': ('PYUSD', True), 'SPAM': ('FREE', None)}
+        return {m: {'id': m, 'symbol': known[m][0], 'name': m.title(), 'isVerified': known[m][1]} for m in mints if m in known}
+    async def jup_prices(self, mints):
+        assert mints[0] == SOLM and 'NFT1' not in mints and 'ZERO' not in mints, mints
+        p = {SOLM: (100, 0), 'USDC': (1, 0), 'JUP': (0.2, 25), 'PYUSD': (1, 0), 'SPAM': (0.001, 0)}
+        return {m: {'usdPrice': p[m][0], 'priceChange24h': p[m][1]} for m in mints if m in p}
+
     import custom_components.solana_validator as I, custom_components.solana_validator.config_flow as CF
     with patch.object(I, 'async_get_clientsession', lambda hass: None), patch.object(CF, 'async_get_clientsession', lambda hass: None), patch.multiple(A.SolanaApi, epoch_info=epoch_info, vote_account=vote_account, balance=balance,
                         block_production=block_production, inflation_reward=inflation_reward, jito=jito, slot_seconds=slot_seconds,
-                        account_size=account_size, rent_exempt=rent_exempt, trillium=trillium, stakewiz=stakewiz, stakewiz_stakes=stakewiz_stakes):
+                        account_size=account_size, rent_exempt=rent_exempt, trillium=trillium, stakewiz=stakewiz, stakewiz_stakes=stakewiz_stakes,
+                        token_accounts=token_accounts, stake_accounts=stake_accounts, jup_tokens=jup_tokens, jup_prices=jup_prices):
         fl = h.config_entries.flow
-        r = await fl.async_init(DOMAIN, context={'source': 'user'}); assert r['type'] == FlowResultType.FORM
+        r = await fl.async_init(DOMAIN, context={'source': 'user'}); assert r['type'] == FlowResultType.MENU and r['menu_options'] == ['validator', 'wallet'], r
+        r = await fl.async_configure(r['flow_id'], {'next_step_id': 'validator'}); assert r['type'] == FlowResultType.FORM and r['step_id'] == 'validator', r
         r = await fl.async_configure(r['flow_id'], {'vote_account': 'bad key', 'rpc_url': 'https://api.mainnet-beta.solana.com'})
         assert r['errors'] == {'vote_account': 'invalid_pubkey'}, r
         r = await fl.async_configure(r['flow_id'], {'vote_account': 'X' * 43, 'rpc_url': 'https://api.mainnet-beta.solana.com'})
@@ -99,7 +137,7 @@ async def main(cfg):
         assert float(st('vote_success').state) == 99.98
         dev = dr.async_entries_for_config_entry(dr.async_get(h), entry.entry_id)[0]; assert (DOMAIN, VOTE) in dev.identifiers and dev.configuration_url.endswith(VOTE)
         # duplicate entry is rejected
-        r = await fl.async_init(DOMAIN, context={'source': 'user'})
+        r = await fl.async_init(DOMAIN, context={'source': 'user'}); r = await fl.async_configure(r['flow_id'], {'next_step_id': 'validator'})
         r = await fl.async_configure(r['flow_id'], {'vote_account': VOTE, 'rpc_url': 'https://api.mainnet-beta.solana.com'})
         assert r['type'] == FlowResultType.ABORT and r['reason'] == 'already_configured', r
         # delinquent
@@ -160,6 +198,13 @@ async def main(cfg):
                         [STK, {'encoding': 'jsonParsed', 'filters': [{'dataSize': 200}, {'memcmp': {'offset': 124, 'bytes': VOTE}}]}]):
                 n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 6, 'type': 'solana_validator/rpc', 'method': 'getProgramAccounts', 'params': bad})); await h.async_block_till_done()
                 assert c.out == [('err', 'invalid_format')] and len(calls) == n, (bad, c.out)
+            TOK = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
+            c = Conn(); WS.ws_rpc(h, c, schema({'id': 7, 'type': 'solana_validator/rpc', 'method': 'getTokenAccountsByOwner', 'params': [VOTE, {'programId': TOK}, {'encoding': 'jsonParsed'}]})); await h.async_block_till_done()
+            assert c.out[0][0] == 'ok' and calls[-1] == 'getTokenAccountsByOwner', c.out
+            for bad in ([VOTE, {'programId': STK}, {'encoding': 'jsonParsed'}], [VOTE, {'mint': 'USDC'}, {'encoding': 'jsonParsed'}],
+                        [VOTE, {'programId': TOK}, {'encoding': 'base64'}], ['bad', {'programId': TOK}, {'encoding': 'jsonParsed'}], [VOTE, {'programId': TOK}]):
+                n = len(calls); c = Conn(); WS.ws_rpc(h, c, schema({'id': 8, 'type': 'solana_validator/rpc', 'method': 'getTokenAccountsByOwner', 'params': bad})); await h.async_block_till_done()
+                assert c.out == [('err', 'invalid_format')] and len(calls) == n, (bad, c.out)
         # diagnostics redact keys
         from custom_components.solana_validator.diagnostics import async_get_config_entry_diagnostics
         d = await async_get_config_entry_diagnostics(h, entry)
@@ -167,6 +212,56 @@ async def main(cfg):
         # translations load (ru)
         tr = await translation.async_get_translations(h, 'ru', 'entity', [DOMAIN])
         assert tr[f'component.{DOMAIN}.entity.sensor.status.state.delinquent'] == 'Отстаёт'
+        assert tr[f'component.{DOMAIN}.entity.sensor.total_value.name'] == 'Стоимость портфеля'
+
+        # ---- wallet portfolio entry ----
+        r = await fl.async_init(DOMAIN, context={'source': 'user'}); r = await fl.async_configure(r['flow_id'], {'next_step_id': 'wallet'})
+        assert r['step_id'] == 'wallet', r
+        r = await fl.async_configure(r['flow_id'], {'wallet': 'not a key', 'rpc_url': 'https://api.mainnet-beta.solana.com'}); assert r['errors'] == {'wallet': 'invalid_pubkey'}, r
+        r = await fl.async_configure(r['flow_id'], {'wallet': WALLET, 'rpc_url': 'https://api.mainnet-beta.solana.com'}); assert r['type'] == FlowResultType.CREATE_ENTRY, r
+        assert r['title'] == f'Wallet {WALLET[:4]}…{WALLET[-4:]}' and r['data']['entry_type'] == 'wallet'
+        await h.async_block_till_done()
+        went = next(e for e in h.config_entries.async_entries(DOMAIN) if e.data.get('entry_type') == 'wallet')
+        assert went.state is config_entries.ConfigEntryState.LOADED, went.state
+        wents = {e.unique_id.rsplit(WALLET + '_', 1)[1]: e.entity_id for e in er.async_entries_for_config_entry(reg, went.entry_id)}
+        assert sorted(wents) == ['sol_balance', 'staked_sol', 'tokens_value', 'total_value'], wents
+        ws = lambda k: h.states.get(wents[k])
+        print({k: ws(k).state for k in wents})
+        tv = ws('total_value')
+        assert float(tv.state) == 1530.0 and tv.attributes['unit_of_measurement'] == 'USD' and tv.attributes['state_class'] == 'measurement', tv
+        assert tv.attributes['total_sol'] == 15.3 and tv.attributes['change_24h_usd'] == 4.0 and tv.attributes['change_24h_pct'] == 0.26, tv.attributes
+        assert tv.attributes['allocation'] == {'SOL': 16.3, 'Staked SOL': 75.2, 'USDC': 6.5, 'JUP': 1.3, 'PYUSD': 0.7}, tv.attributes['allocation']
+        assert float(ws('sol_balance').state) == 2.5 and float(ws('staked_sol').state) == 11.5
+        sa = ws('staked_sol').attributes; assert (sa['accounts'], sa['validators'], sa['active'], sa['deactivating'], sa['inactive']) == (3, 1, 1, 1, 1), sa
+        ta = ws('tokens_value').attributes
+        assert float(ws('tokens_value').state) == 130.0 and (ta['token_count'], ta['nft_count'], ta['unpriced_count'], ta['unverified_count'], ta['unverified_usd']) == (5, 1, 1, 1, 1000.0), ta
+        assert [x['symbol'] for x in ta['holdings']] == ['USDC', 'JUP', 'PYUSD', 'FREE', 'UNKN…'] and ta['holdings'][1]['amount'] == 100.0, ta['holdings']
+        wdev = dr.async_entries_for_config_entry(dr.async_get(h), went.entry_id)[0]; assert (DOMAIN, f'wallet_{WALLET}') in wdev.identifiers and wdev.model == 'Wallet portfolio'
+        # metadata is cached: a refresh asks Jupiter only for nothing new
+        n = len(meta_calls); await went.runtime_data.wallet.async_refresh(); await h.async_block_till_done(); assert len(meta_calls) == n, meta_calls
+        # history is recorded without the holdings list
+        from custom_components.solana_validator.sensor import WalletSensor
+        assert 'holdings' in WalletSensor._unrecorded_attributes
+        # duplicate wallet rejected
+        r = await fl.async_init(DOMAIN, context={'source': 'user'}); r = await fl.async_configure(r['flow_id'], {'next_step_id': 'wallet'})
+        r = await fl.async_configure(r['flow_id'], {'wallet': WALLET, 'rpc_url': 'https://api.mainnet-beta.solana.com'}); assert r['type'] == FlowResultType.ABORT, r
+        # RPC down -> unavailable
+        state['down'] = True; await went.runtime_data.wallet.async_refresh(); await h.async_block_till_done()
+        assert ws('total_value').state == 'unavailable'; state['down'] = False
+        # options: count unverified tokens -> reload
+        r = await h.config_entries.options.async_init(went.entry_id); assert r['step_id'] == 'wallet', r
+        r = await h.config_entries.options.async_configure(r['flow_id'], {'count_unverified': True}); assert r['type'] == FlowResultType.CREATE_ENTRY
+        await h.async_block_till_done()
+        assert float(ws('total_value').state) == 2530.0 and float(ws('tokens_value').state) == 1130.0, ws('total_value')
+        # portfolio websocket command for any public address
+        pschema = vol.Schema(WS.ws_portfolio._ws_schema, extra=vol.ALLOW_EXTRA)
+        try: pschema({'id': 9, 'type': 'solana_validator/portfolio', 'address': 'bad address'}); raise AssertionError('bad address accepted')
+        except vol.Invalid: pass
+        c = Conn(); WS.ws_portfolio(h, c, pschema({'id': 10, 'type': 'solana_validator/portfolio', 'address': WALLET})); await h.async_block_till_done()
+        assert c.out[0][0] == 'ok' and c.out[0][1]['total_usd'] == 1530.0, c.out
+        d = await async_get_config_entry_diagnostics(h, went)
+        assert WALLET not in str(d) and 'holdings' not in d['wallet'] and d['wallet']['total_usd'] == 2530.0, d
+        assert await h.config_entries.async_unload(went.entry_id)
         assert await h.config_entries.async_unload(entry.entry_id)
     print('solana_validator integration checks OK')
     await h.async_stop(force=True)

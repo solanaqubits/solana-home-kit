@@ -35,7 +35,15 @@ class SolanaRuntime:
     rewards: RewardsCoordinator
 
 
-type SolanaConfigEntry = ConfigEntry[SolanaRuntime]
+@dataclass
+class WalletRuntime:
+    """Objects stored on a wallet config entry."""
+
+    api: SolanaApi
+    wallet: Any  # portfolio.WalletCoordinator
+
+
+type SolanaConfigEntry = ConfigEntry[SolanaRuntime | WalletRuntime]
 
 
 def _sol(lamports: Any) -> float | None:

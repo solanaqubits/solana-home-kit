@@ -26,3 +26,22 @@ class SolanaEntity(CoordinatorEntity[DataUpdateCoordinator]):
             entry_type=DeviceEntryType.SERVICE,
             configuration_url=DASHBOARD_URL.format(vote=vote),
         )
+
+
+class WalletEntity(CoordinatorEntity[DataUpdateCoordinator]):
+    """Common device info for all entities of one wallet."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: DataUpdateCoordinator, key: str) -> None:
+        super().__init__(coordinator)
+        wallet = coordinator.wallet
+        self._attr_unique_id = f"wallet_{wallet}_{key}"
+        self._attr_translation_key = key
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, f"wallet_{wallet}")},
+            name=f"Wallet {wallet[:4]}…{wallet[-4:]}",
+            manufacturer="Solana",
+            model="Wallet portfolio",
+            entry_type=DeviceEntryType.SERVICE,
+        )

@@ -44,7 +44,7 @@
         "name": "Vote lag"
       },
       "epoch_credits": {
-        "name": "Epoch credits"
+        "name": "Epoch credits (raw)"
       },
       "identity_balance": {
         "name": "Identity balance"
@@ -72,11 +72,56 @@
       },
       "mev_commission": {
         "name": "MEV commission"
+      },
+      "epoch_rewards_gross": {
+        "name": "Gross inflation rewards (this epoch)"
+      },
+      "vat_runway": {
+        "name": "VAT runway"
+      },
+      "net_income": {
+        "name": "Net income (last epoch)"
+      },
+      "apy": {
+        "name": "Staker APY"
+      },
+      "stake_change": {
+        "name": "Stake change next epoch"
+      },
+      "pool_stake": {
+        "name": "Stake from pools"
+      },
+      "wiz_score": {
+        "name": "Stakewiz score"
+      },
+      "vote_success": {
+        "name": "Vote success"
+      },
+      "version": {
+        "name": "Node version"
       }
     },
     "binary_sensor": {
       "delinquent": {
         "name": "Delinquent"
+      },
+      "vat_low": {
+        "name": "Low VAT balance"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Data sources",
+        "data": {
+          "extra_sources": "Use Stakewiz and Trillium",
+          "server_cost_usd_month": "Server cost, USD per month"
+        },
+        "data_description": {
+          "extra_sources": "Public analytics APIs (no key) for income, VAT, APY, stake by pool, next-epoch stake and score. They receive only the public vote account.",
+          "server_cost_usd_month": "Optional. Used to show net income after hosting. Stays in Home Assistant."
+        }
       }
     }
   }

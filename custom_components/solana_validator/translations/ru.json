@@ -44,7 +44,7 @@
         "name": "Отставание голоса"
       },
       "epoch_credits": {
-        "name": "Кредиты за эпоху"
+        "name": "Кредиты эпохи (сырые)"
       },
       "identity_balance": {
         "name": "Баланс identity"
@@ -72,11 +72,56 @@
       },
       "mev_commission": {
         "name": "Комиссия MEV"
+      },
+      "epoch_rewards_gross": {
+        "name": "Валовая инфляционная награда (эта эпоха)"
+      },
+      "vat_runway": {
+        "name": "Запас на VAT"
+      },
+      "net_income": {
+        "name": "Чистый доход (прошлая эпоха)"
+      },
+      "apy": {
+        "name": "APY для делегаторов"
+      },
+      "stake_change": {
+        "name": "Изменение стейка в следующей эпохе"
+      },
+      "pool_stake": {
+        "name": "Стейк от пулов"
+      },
+      "wiz_score": {
+        "name": "Оценка Stakewiz"
+      },
+      "vote_success": {
+        "name": "Успешность голосования"
+      },
+      "version": {
+        "name": "Версия узла"
       }
     },
     "binary_sensor": {
       "delinquent": {
         "name": "Отстаёт"
+      },
+      "vat_low": {
+        "name": "Мало SOL на VAT"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Источники данных",
+        "data": {
+          "extra_sources": "Использовать Stakewiz и Trillium",
+          "server_cost_usd_month": "Аренда сервера, $ в месяц"
+        },
+        "data_description": {
+          "extra_sources": "Публичные API аналитики (без ключа): доход, VAT, APY, стейк по пулам, стейк следующей эпохи и оценка. Им передаётся только публичный vote-аккаунт.",
+          "server_cost_usd_month": "Необязательно. Нужна, чтобы показать чистый доход с учётом сервера. Остаётся в Home Assistant."
+        }
       }
     }
   }

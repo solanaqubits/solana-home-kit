@@ -6,29 +6,76 @@ Read-only monitoring of a Solana validator by its **public vote account**. No pr
 > It watches an existing validator from the outside, using public on-chain data, so you can see its health and rewards in Home Assistant
 > and build alerts and automations on top of it.
 
-Data sources (public):
-- Solana JSON-RPC (`getEpochInfo`, `getVoteAccounts`, `getBalance`, `getBlockProduction`, `getInflationReward`), public mainnet RPC by default — use your own RPC to avoid rate limits;
-- Jito Kobe API (`/api/v1/validators/{vote}`) for MEV rewards.
+Data sources (all public, read-only):
+- **Solana JSON-RPC**: `getEpochInfo`, `getVoteAccounts`, `getBalance`, `getAccountInfo`, `getMinimumBalanceForRentExemption`, `getBlockProduction`, `getInflationReward`, `getRecentPerformanceSamples`. Public mainnet RPC by default; use your own RPC to avoid rate limits.
+- **Jito Kobe API** (`/api/v1/validators/{vote}`) for MEV tips.
+- Optional, on by default, can be turned off in the integration options:
+  - [Stakewiz](https://stakewiz.com) API for score, rank, staker APY, version, vote success and next-epoch stake changes;
+  - [Trillium](https://trillium.so) API for per-epoch economics (block rewards, VAT) and stake by pool.
 
-## Entities (per vote account, one device)
+  These services receive only the public vote account. Thanks to both projects for their open APIs.
 
-| Entity | Unit | Update |
+## Built for Alpenglow
+
+Since Alpenglow went live on mainnet (epoch 1064, October 2026), voting no longer costs per-vote transaction fees. Instead, each validator pays a **Validator Admission Ticket (VAT)** of 0.8 SOL per epoch. The VAT is burned from the **vote account**; if the account cannot pay, the validator sits out the next epoch.
+
+Two other changes matter for monitoring:
+- **Epoch credits** are now the gross inflation reward in lamports, so the raw number grows with stake. The integration shows it in SOL.
+- **Slots are about 0.2 s**, so an epoch lasts roughly a day. The time left is computed from the measured slot time.
+
+References: [Alpenglow](https://solana.com/upgrades/alpenglow), [BLS keys and VAT](https://solana.com/upgrades/bls-pubkey-vat).
+
+## Entities (one device per vote account)
+
+Every 5 minutes, from RPC:
+
+| Entity | Unit | Notes |
 |---|---|---|
-| Status (`active` / `delinquent` / `not_found`) | enum | 5 min |
-| Delinquent (problem) | binary | 5 min |
-| Active stake | SOL | 5 min |
-| Commission | % | 5 min |
-| Vote lag (slots behind tip; attrs last_vote, root_slot) | slots | 5 min |
-| Epoch credits (current epoch) | — | 5 min |
-| Identity balance (attr days_of_votes_left ≈ balance / 1.1 SOL per day) | SOL | 5 min |
-| Skip rate (attrs leader_slots, blocks_produced; current epoch) | % | 5 min |
-| Epoch, epoch progress, epoch time left (diagnostic) | —, %, h | 5 min |
-| Commission reward, last epoch (attr epoch) | SOL | 1 h |
-| Vote account balance | SOL | 1 h |
-| MEV rewards (Jito), last epoch (attrs epoch, history) | SOL | 1 h |
-| MEV commission | % | 1 h |
+| Status | enum | `active` / `delinquent` / `not_found` |
+| Delinquent | binary (problem) | |
+| Low VAT balance | binary (problem) | On when the vote account covers fewer than 3 epochs of VAT |
+| Active stake | SOL | |
+| Commission | % | |
+| Vote lag | slots | Attributes: `last_vote`, `root_slot` |
+| Gross inflation rewards (this epoch) | SOL | From epoch credits; attribute: `previous_epoch` |
+| Vote account balance | SOL | Attributes: `rent_exempt`, `vat_per_epoch` |
+| VAT runway | days | Balance above the rent-exempt minimum ÷ VAT; attribute: `epochs` |
+| Identity balance | SOL | The identity collects block fees |
+| Skip rate | % | Attributes: `leader_slots`, `blocks_produced` |
+| Epoch, epoch progress, epoch time left, epoch credits (raw) | diagnostic | Attributes: `slot_seconds`, `epoch_days` |
 
-When the RPC is unreachable the status entities become `unavailable` (never zeros). Jito failures only blank the MEV entities.
+Every hour, rewards and insights:
+
+| Entity | Unit | Source |
+|---|---|---|
+| Commission reward (last epoch) | SOL | RPC |
+| MEV rewards (Jito) and MEV commission | SOL, % | Jito; attribute: `history` |
+| Net income (last epoch) | SOL | Trillium: inflation commission + block rewards + MEV commission − VAT. Attributes show each part and a 10-epoch `history` |
+| Staker APY | % | Stakewiz, or Trillium as a fallback |
+| Stake change next epoch | SOL | Stakewiz: activating − deactivating stake, with counts |
+| Stake from pools | SOL | Trillium; attribute: `pools` (Foundation, Jito, JPool, …) |
+| Stakewiz score | — | Attributes: `rank`, `superminority` |
+| Vote success | % | Stakewiz; attributes: `inclusion_success`, `uptime` |
+| Node version | diagnostic | Stakewiz; attributes: `client`, `version_valid` |
+
+**Options** (*Settings → Devices & services → Solana Validator → Configure*):
+- turn the Stakewiz/Trillium sources on or off;
+- set a monthly **server cost in USD**. The net income sensor then gets a `server_cost_usd_per_epoch` attribute, so a dashboard can show profit after hosting.
+
+**Failures.** When the RPC is unreachable, status entities become `unavailable`, never zeros. If Jito, Stakewiz or Trillium fail, only their entities are blank.
+
+### Example automation
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.solana_xxxx_low_vat_balance
+    to: "on"
+actions:
+  - action: notify.notify
+    data:
+      message: "Top up the vote account: VAT is covered for less than 3 epochs."
+```
 
 ## Install
 
@@ -39,7 +86,7 @@ Copy `custom_components/solana_validator` into `<config>/custom_components/`, re
 
 ## Tests
 
-`tests/run_in_ha_container.py` runs a detached Home Assistant core with a fake API (config flow errors, duplicate abort, entities, delinquent, RPC down, Jito down, diagnostics redaction, ru translations):
+`tests/run_in_ha_container.py` runs a detached Home Assistant core with a fake API. It covers config flow errors, duplicate abort, all entities, delinquent, low VAT, RPC/Jito/Stakewiz/Trillium outages, the options flow, diagnostics redaction and translations:
 
 ```
 docker exec homeassistant mkdir -p /tmp/svtest/custom_components
@@ -47,7 +94,7 @@ docker cp custom_components/solana_validator homeassistant:/tmp/svtest/custom_co
 docker exec -i homeassistant python - < tests/run_in_ha_container.py
 ```
 
-Status: 0.1.0 (early). MIT licence.
+Status: 0.2.0 (early). MIT licence. Translations: English, Russian.
 
 ## Not in scope
 
@@ -55,4 +102,8 @@ Running a node, key management, voting, stake operations or any transaction. Use
 
 ## Ideas
 
-Estimated staker APY, rank by stake/credits, stake changes per epoch (activating/deactivating), version of the node (gossip), alerts blueprints.
+- A ready-made Lovelace card for the dashboard;
+- alert blueprints;
+- rank by stake;
+- leader schedule (next leader slots);
+- several RPCs with failover.

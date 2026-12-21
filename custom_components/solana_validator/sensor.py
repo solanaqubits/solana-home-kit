@@ -11,7 +11,6 @@ from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import VOTE_COST_SOL_PER_DAY
 from .coordinator import SolanaConfigEntry
 from .entity import SolanaEntity
 
@@ -23,11 +22,11 @@ class SolanaSensorDescription(SensorEntityDescription):
     value: Callable[[dict[str, Any]], Any]
     attrs: Callable[[dict[str, Any]], dict[str, Any]] | None = None
     rewards: bool = False
+    extra: bool = False  # needs the optional Stakewiz/Trillium sources
 
 
-def _days_left(d: dict[str, Any]) -> float | None:
-    bal = d.get("identity_balance")
-    return round(bal / VOTE_COST_SOL_PER_DAY, 1) if bal is not None else None
+def _gross(key: str) -> Callable[[dict[str, Any]], float | None]:
+    return lambda d: round(d[key] / 1e9, 4) if isinstance(d.get(key), (int, float)) else None
 
 
 STATUS_SENSORS: tuple[SolanaSensorDescription, ...] = (
@@ -48,11 +47,25 @@ STATUS_SENSORS: tuple[SolanaSensorDescription, ...] = (
     ),
     SolanaSensorDescription(
         key="epoch_credits", state_class=SensorStateClass.MEASUREMENT, value=lambda d: d.get("epoch_credits"),
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SolanaSensorDescription(
+        key="epoch_rewards_gross", native_unit_of_measurement=SOL, suggested_display_precision=3,
+        value=_gross("epoch_credits"), attrs=lambda d: {"previous_epoch": _gross("prev_epoch_credits")(d)},
     ),
     SolanaSensorDescription(
         key="identity_balance", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
         suggested_display_precision=3, value=lambda d: d.get("identity_balance"),
-        attrs=lambda d: {"days_of_votes_left": _days_left(d)},
+    ),
+    SolanaSensorDescription(
+        key="vote_balance", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=3, value=lambda d: d.get("vote_balance"),
+        attrs=lambda d: {"rent_exempt": d.get("vote_rent_exempt"), "vat_per_epoch": d.get("vat_sol")},
+    ),
+    SolanaSensorDescription(
+        key="vat_runway", native_unit_of_measurement=UnitOfTime.DAYS, device_class=SensorDeviceClass.DURATION,
+        suggested_display_precision=1, value=lambda d: d.get("vat_days_left"),
+        attrs=lambda d: {"epochs": d.get("vat_epochs_left"), "vat_per_epoch": d.get("vat_sol")},
     ),
     SolanaSensorDescription(
         key="skip_rate", native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
@@ -70,6 +83,7 @@ STATUS_SENSORS: tuple[SolanaSensorDescription, ...] = (
     SolanaSensorDescription(
         key="epoch_time_left", native_unit_of_measurement=UnitOfTime.HOURS, device_class=SensorDeviceClass.DURATION,
         suggested_display_precision=1, value=lambda d: d.get("epoch_hours_left"), entity_category=EntityCategory.DIAGNOSTIC,
+        attrs=lambda d: {"slot_seconds": d.get("slot_seconds"), "epoch_days": d.get("epoch_days")},
     ),
 )
 
@@ -79,10 +93,6 @@ REWARD_SENSORS: tuple[SolanaSensorDescription, ...] = (
         value=lambda d: d.get("commission_reward"), attrs=lambda d: {"epoch": d.get("reward_epoch")},
     ),
     SolanaSensorDescription(
-        key="vote_balance", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=3, rewards=True, value=lambda d: d.get("vote_balance"),
-    ),
-    SolanaSensorDescription(
         key="mev_rewards", native_unit_of_measurement=SOL, suggested_display_precision=3, rewards=True,
         value=lambda d: d.get("mev_rewards"),
         attrs=lambda d: {"epoch": d.get("mev_epoch"), "history": d.get("mev_history")},
@@ -90,13 +100,50 @@ REWARD_SENSORS: tuple[SolanaSensorDescription, ...] = (
     SolanaSensorDescription(
         key="mev_commission", native_unit_of_measurement=PERCENTAGE, rewards=True, value=lambda d: d.get("mev_commission"),
     ),
+    SolanaSensorDescription(
+        key="net_income", native_unit_of_measurement=SOL, suggested_display_precision=3, rewards=True, extra=True,
+        value=lambda d: d.get("net_income"),
+        attrs=lambda d: {
+            "epoch": d.get("econ_epoch"), **(d.get("economics") or {}), "history": d.get("net_history"),
+            "server_cost_usd_per_epoch": d.get("server_cost_usd_per_epoch"),
+        },
+    ),
+    SolanaSensorDescription(
+        key="apy", native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2, rewards=True, extra=True, value=lambda d: d.get("apy"),
+        attrs=lambda d: {"staking": d.get("apy_staking"), "mev": d.get("apy_mev"), "trillium": d.get("apy_trillium")},
+    ),
+    SolanaSensorDescription(
+        key="stake_change", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1, rewards=True, extra=True, value=lambda d: d.get("stake_change"),
+        attrs=lambda d: {k: d.get(k) for k in ("activating", "deactivating", "activating_count", "deactivating_count")},
+    ),
+    SolanaSensorDescription(
+        key="pool_stake", native_unit_of_measurement=SOL, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0, rewards=True, extra=True, value=lambda d: d.get("pool_stake"),
+        attrs=lambda d: {"epoch": d.get("econ_epoch"), "pools": d.get("pools")},
+    ),
+    SolanaSensorDescription(
+        key="wiz_score", state_class=SensorStateClass.MEASUREMENT, suggested_display_precision=1, rewards=True, extra=True,
+        value=lambda d: d.get("wiz_score"), attrs=lambda d: {"rank": d.get("wiz_rank"), "superminority": d.get("superminority")},
+    ),
+    SolanaSensorDescription(
+        key="vote_success", native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2, rewards=True, extra=True, value=lambda d: d.get("vote_success"),
+        attrs=lambda d: {"inclusion_success": d.get("inclusion_success"), "uptime": d.get("uptime")},
+    ),
+    SolanaSensorDescription(
+        key="version", rewards=True, extra=True, value=lambda d: d.get("version"), entity_category=EntityCategory.DIAGNOSTIC,
+        attrs=lambda d: {"client": d.get("client"), "version_valid": d.get("version_valid")},
+    ),
 )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SolanaConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     rt = entry.runtime_data
     async_add_entities(
-        [SolanaSensor(rt.status, d) for d in STATUS_SENSORS] + [SolanaSensor(rt.rewards, d) for d in REWARD_SENSORS]
+        [SolanaSensor(rt.status, d) for d in STATUS_SENSORS]
+        + [SolanaSensor(rt.rewards, d) for d in REWARD_SENSORS if rt.rewards.extra or not d.extra]
     )
 
 

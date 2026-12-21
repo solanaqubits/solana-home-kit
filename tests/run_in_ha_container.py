@@ -10,7 +10,7 @@ from homeassistant.data_entry_flow import FlowResultType
 
 VOTE = 'Vote111111111111111111111111111111111111111'
 NODE = 'Node111111111111111111111111111111111111111'
-state = {'group': 'current', 'down': False, 'jito_down': False}
+state = {'group': 'current', 'down': False, 'jito_down': False, 'extra_down': False}
 
 
 async def main(cfg):
@@ -32,8 +32,21 @@ async def main(cfg):
         if state['down']: raise A.SolanaApiError('down')
         if v != VOTE: return None
         return state['group'], {'votePubkey': VOTE, 'nodePubkey': NODE, 'activatedStake': 100061 * 10**9, 'commission': 5,
-                                'lastVote': 300000480, 'rootSlot': 300000449, 'epochCredits': [[699, 1000, 500], [700, 9000, 1000]]}
-    async def balance(self, p): assert p == NODE; return 5_500_000_000
+                                'lastVote': 300000480, 'rootSlot': 300000449, 'epochCredits': [[699, 10**12 + 14847542164, 10**12], [700, 10**12 + 14847542164 + 7 * 10**9, 10**12 + 14847542164]]}
+    async def balance(self, p): assert p in (NODE, VOTE); return 5_500_000_000 if p == NODE else 2_410_016_751
+    async def slot_seconds(self): return 0.2
+    async def account_size(self, p): assert p == VOTE; return 3762
+    async def rent_exempt(self, n): assert n == 3762; return 10_016_751
+    async def trillium(self, v):
+        if state['extra_down']: raise A.SolanaApiError('trillium down')
+        return [{'epoch': 698, 'validator_inflation_reward': 0.7, 'total_block_rewards_after_burn': 0.5, 'mev_to_validator': 0.0, 'vote_cost': 0.8},
+                {'epoch': 699, 'validator_inflation_reward': 0.74238, 'total_block_rewards_after_burn': 0.61984, 'mev_to_validator': 0.0, 'vote_cost': 0.8,
+                 'stake_pools': {'FOUNDATION': 52820.6, 'JITO': 22045.3, 'MRGNFI': 0.0}, 'total_from_stake_pools': 74865.9, 'delegator_total_apy': 4.8}]
+    async def stakewiz(self, v):
+        if state['extra_down']: raise A.SolanaApiError('stakewiz down')
+        return {'wiz_score': 73.03, 'rank': 277, 'total_apy': 4.95, 'staking_apy': 4.9, 'jito_apy': 0.05, 'version': '4.5.1', 'client': 'AgaveBam',
+                'version_valid': True, 'vote_success': 99.98, 'inclusion_success': 99.95, 'uptime': 99.94, 'superminority_penalty': 0}
+    async def stakewiz_stakes(self, v): return {'activating_stake': None, 'activating_count': 0, 'deactivating_stake': '270.617141178', 'deactivating_count': 4}
     async def block_production(self, i): assert i == NODE; return (40, 39)
     async def inflation_reward(self, v): return {'amount': 742377113, 'epoch': 699, 'postBalance': 7268800839}
     async def jito(self, v):
@@ -42,7 +55,8 @@ async def main(cfg):
 
     import custom_components.solana_validator as I, custom_components.solana_validator.config_flow as CF
     with patch.object(I, 'async_get_clientsession', lambda hass: None), patch.object(CF, 'async_get_clientsession', lambda hass: None), patch.multiple(A.SolanaApi, epoch_info=epoch_info, vote_account=vote_account, balance=balance,
-                        block_production=block_production, inflation_reward=inflation_reward, jito=jito):
+                        block_production=block_production, inflation_reward=inflation_reward, jito=jito, slot_seconds=slot_seconds,
+                        account_size=account_size, rent_exempt=rent_exempt, trillium=trillium, stakewiz=stakewiz, stakewiz_stakes=stakewiz_stakes):
         fl = h.config_entries.flow
         r = await fl.async_init(DOMAIN, context={'source': 'user'}); assert r['type'] == FlowResultType.FORM
         r = await fl.async_configure(r['flow_id'], {'vote_account': 'bad key', 'rpc_url': 'https://api.mainnet-beta.solana.com'})
@@ -65,13 +79,24 @@ async def main(cfg):
         print({k: (st(k).state, dict(st(k).attributes).get('unit_of_measurement')) for k in ents})
         assert st('status').state == 'active' and st('delinquent').state == 'off'
         assert float(st('stake').state) == 100061 and st('commission').state == '5'
-        assert st('slots_behind').state == '20' and st('epoch_credits').state == '8000'
-        assert float(st('identity_balance').state) == 5.5 and st('identity_balance').attributes['days_of_votes_left'] == 5.0
+        assert st('slots_behind').state == '20' and st('epoch_credits').state == str(7 * 10**9)
+        assert float(st('identity_balance').state) == 5.5 and float(st('epoch_rewards_gross').state) == 7.0
+        assert abs(st('epoch_rewards_gross').attributes['previous_epoch'] - 14.8475) < 1e-3
+        # Alpenglow: epoch = 432000 slots x 0.2 s = 1 day; VAT 0.8 SOL/epoch from the vote account above rent-exempt minimum
+        assert float(st('epoch_time_left').state) == 12.0 and st('epoch_time_left').attributes['epoch_days'] == 1.0
+        assert abs(float(st('vote_balance').state) - 2.410016751) < 1e-9 and st('vat_runway').attributes['epochs'] == 3.0
+        assert float(st('vat_runway').state) == 3.0 and st('vat_low').state == 'off'
         assert float(st('skip_rate').state) == 2.5 and st('skip_rate').attributes['leader_slots'] == 40
         assert st('epoch').state == '700' and float(st('epoch_progress').state) == 50.0
         assert abs(float(st('commission_reward').state) - 0.742377113) < 1e-9 and st('commission_reward').attributes['epoch'] == 699
         assert abs(float(st('mev_rewards').state) - 0.169012737) < 1e-9 and st('mev_rewards').attributes['epoch'] == 700
         assert st('mev_commission').state == '0.0'
+        net = st('net_income'); assert abs(float(net.state) - 0.5622) < 1e-9, net
+        assert net.attributes['epoch'] == 699 and net.attributes['vat'] == 0.8 and net.attributes['history'] == {699: 0.5622, 698: 0.4}
+        assert float(st('apy').state) == 4.95 and float(st('wiz_score').state) == 73.03 and st('wiz_score').attributes['rank'] == 277
+        assert abs(float(st('stake_change').state) + 270.617) < 1e-9 and st('stake_change').attributes['deactivating_count'] == 4
+        assert list(st('pool_stake').attributes['pools']) == ['FOUNDATION', 'JITO'] and st('version').state == '4.5.1'
+        assert float(st('vote_success').state) == 99.98
         dev = dr.async_entries_for_config_entry(dr.async_get(h), entry.entry_id)[0]; assert (DOMAIN, VOTE) in dev.identifiers and dev.configuration_url.endswith(VOTE)
         # duplicate entry is rejected
         r = await fl.async_init(DOMAIN, context={'source': 'user'})
@@ -86,6 +111,24 @@ async def main(cfg):
         state.update(down=False, group='current', jito_down=True)
         await entry.runtime_data.status.async_refresh(); await entry.runtime_data.rewards.async_refresh(); await h.async_block_till_done()
         assert st('status').state == 'active' and st('mev_rewards').state == 'unknown' and float(st('commission_reward').state) > 0
+        # low VAT balance -> problem
+        orig = A.SolanaApi.balance
+        async def low(self, p): return 5_500_000_000 if p == NODE else 1_000_000_000
+        with patch.object(A.SolanaApi, 'balance', low):
+            await entry.runtime_data.status.async_refresh(); await h.async_block_till_done()
+        assert st('vat_low').state == 'on', st('vat_low')
+        # third-party sources down -> their sensors unknown, core keeps working
+        state['extra_down'] = True; await entry.runtime_data.rewards.async_refresh(); await h.async_block_till_done()
+        assert st('net_income').state == 'unknown' and st('apy').state == 'unknown' and float(st('commission_reward').state) > 0
+        state['extra_down'] = False
+        # options: turn extra sources off -> reload without those sensors
+        r = await h.config_entries.options.async_init(entry.entry_id); assert r['type'] == FlowResultType.FORM, r
+        r = await h.config_entries.options.async_configure(r['flow_id'], {'extra_sources': False, 'server_cost_usd_month': 30.44}); assert r['type'] == FlowResultType.CREATE_ENTRY
+        await h.async_block_till_done()
+        assert entry.state is config_entries.ConfigEntryState.LOADED and entry.runtime_data.rewards.extra is False
+        assert entry.runtime_data.rewards.data['server_cost_usd_per_epoch'] == 1.0, entry.runtime_data.rewards.data
+        assert h.states.get(ents['net_income']) is None or h.states.get(ents['net_income']).state == 'unavailable'
+        assert st('status').state == 'active'
         # diagnostics redact keys
         from custom_components.solana_validator.diagnostics import async_get_config_entry_diagnostics
         d = await async_get_config_entry_diagnostics(h, entry)

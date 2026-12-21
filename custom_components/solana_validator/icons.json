@@ -42,6 +42,33 @@
       },
       "mev_commission": {
         "default": "mdi:percent-outline"
+      },
+      "epoch_rewards_gross": {
+        "default": "mdi:sprout"
+      },
+      "vat_runway": {
+        "default": "mdi:gas-station"
+      },
+      "net_income": {
+        "default": "mdi:scale-balance"
+      },
+      "apy": {
+        "default": "mdi:chart-line"
+      },
+      "stake_change": {
+        "default": "mdi:swap-vertical"
+      },
+      "pool_stake": {
+        "default": "mdi:account-group"
+      },
+      "wiz_score": {
+        "default": "mdi:star-circle"
+      },
+      "vote_success": {
+        "default": "mdi:check-decagram"
+      },
+      "version": {
+        "default": "mdi:tag"
       }
     },
     "binary_sensor": {
@@ -49,6 +76,12 @@
         "default": "mdi:check-network",
         "state": {
           "on": "mdi:alert-octagon"
+        }
+      },
+      "vat_low": {
+        "default": "mdi:gas-station",
+        "state": {
+          "on": "mdi:gas-station-off"
         }
       }
     }
